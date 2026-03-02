@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Volatility Analysis Report - {{ date }}</title>
+    <!-- Include Plotly JS from CDN -->
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+    <style>
+        :root {
+            --bg-color: #121212;
+            --surface: #1E1E1E;
+            --text-main: #E0E0E0;
+            --text-muted: #9E9E9E;
+            --accent: #2196F3;
+            --accent-glow: rgba(33, 150, 243, 0.4);
+
+            --vol-low: #4CAF50;
+            --vol-elevated: #FFC107;
+            --vol-high: #FF9800;
+            --vol-extreme: #F44336;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            line-height: 1.6;
+            margin: 0;
+            padding: 0;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        h1,
+        h2,
+        h3 {
+            color: #ffffff;
+            font-weight: 600;
+        }
+
+        h1 {
+            border-bottom: 1px solid var(--surface);
+            padding-bottom: 10px;
+            margin-bottom: 30px;
+            font-size: 2.2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        h2 {
+            margin-top: 40px;
+            border-left: 4px solid var(--accent);
+            padding-left: 10px;
+        }
+
+        .badge {
+            font-size: 0.9rem;
+            padding: 5px 12px;
+            border-radius: 20px;
+            text-transform: uppercase;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+        }
+
+        .badge-earnings {
+            background-color: rgba(255, 152, 0, 0.2);
+            color: #FF9800;
+            border: 1px solid #FF9800;
+            font-size: 0.75rem;
+            padding: 3px 8px;
+            margin-left: 6px;
+        }
+
+        /* Regime Colors */
+        .regime-low_vol {
+            background-color: rgba(76, 175, 80, 0.15);
+            color: var(--vol-low);
+            border: 1px solid var(--vol-low);
+        }
+
+        .regime-elevated {
+            background-color: rgba(255, 193, 7, 0.15);
+            color: var(--vol-elevated);
+            border: 1px solid var(--vol-elevated);
+        }
+
+        .regime-high_vol {
+            background-color: rgba(255, 152, 0, 0.15);
+            color: var(--vol-high);
+            border: 1px solid var(--vol-high);
+        }
+
+        .regime-extreme {
+            background-color: rgba(244, 67, 54, 0.15);
+            color: var(--vol-extreme);
+            border: 1px solid var(--vol-extreme);
+        }
+
+        .regime-transitioning_up {
+            background-color: rgba(255, 152, 0, 0.15);
+            color: var(--vol-high);
+            border: 1px solid var(--vol-high);
+        }
+
+        .regime-transitioning_down {
+            background-color: rgba(76, 175, 80, 0.15);
+            color: var(--vol-low);
+            border: 1px solid var(--vol-low);
+        }
+
+        .card {
+            background-color: var(--surface);
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
+        }
+
+        .narrative-box {
+            font-size: 1.1rem;
+            background: linear-gradient(145deg, #1A1A1A, #242424);
+            border-left: 4px solid #9C27B0;
+        }
+
+        .narrative-box p {
+            margin-bottom: 15px;
+        }
+
+        .narrative-box ul {
+            padding-left: 20px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+            font-size: 0.95rem;
+        }
+
+        th,
+        td {
+            padding: 12px 15px;
+            text-align: left;
+            border-bottom: 1px solid #333;
+        }
+
+        th {
+            background-color: #2A2A2A;
+            color: #FFF;
+            font-weight: 500;
+        }
+
+        tr:hover {
+            background-color: #252525;
+        }
+
+        .val-high {
+            color: var(--vol-high);
+            font-weight: bold;
+        }
+
+        .val-extreme {
+            color: var(--vol-extreme);
+            font-weight: bold;
+        }
+
+        .val-safe {
+            color: var(--vol-low);
+        }
+
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .stat-box {
+            background-color: #252525;
+            padding: 15px;
+            border-radius: 6px;
+            text-align: center;
+        }
+
+        .stat-value {
+            font-size: 1.8rem;
+            font-weight: bold;
+            color: #fff;
+            margin-top: 5px;
+        }
+
+        .stat-label {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+        }
+
+        .chart-container {
+            width: 100%;
+            overflow: hidden;
+            margin-top: 15px;
+        }
+
+        .two-col {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+
+        @media (max-width: 768px) {
+            .two-col {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .footer {
+            margin-top: 60px;
+            text-align: center;
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            border-top: 1px solid #333;
+            padding-top: 20px;
+        }
+
+        .greeks-num {
+            font-family: 'Consolas', 'Monaco', monospace;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="container">
+        <h1>
+            Volatility Agent Report
+            <span style="font-size: 1rem; color: var(--text-muted); font-weight: normal;">{{ date }} | Run ID: {{
+                run_id[:8] }}</span>
+            <span class="badge regime-{{ metrics.vix_dashboard.regime }}">SPY REGIME: {{ metrics.vix_dashboard.regime |
+                replace('_', ' ') }}</span>
+        </h1>
+
+        <div class="card narrative-box">
+            {{ narrative_html | safe }}
+        </div>
+
+        <!-- ==================== VIX DASHBOARD ==================== -->
+        <h2>VIX Dashboard</h2>
+        <div class="dashboard-grid">
+            <div class="stat-box">
+                <div class="stat-label">VIX (30D)</div>
+                <div class="stat-value">{{ metrics.vix_dashboard.vix | round(2) }}</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-label">VIX9D</div>
+                <div class="stat-value">{{ metrics.vix_dashboard.vix9d | round(2) if metrics.vix_dashboard.vix9d else
+                    'N/A' }}</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-label">VIX3M</div>
+                <div class="stat-value">{{ metrics.vix_dashboard.vix3m | round(2) if metrics.vix_dashboard.vix3m else
+                    'N/A' }}</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-label">Term Structure</div>
+                <div class="stat-value"
+                    style="font-size: 1.2rem; display:flex; justify-content:center; align-items:center; height:100%;">
+                    {{ metrics.vix_dashboard.term_structure_shape | capitalize }}
+                </div>
+            </div>
+        </div>
+
+        <div class="card chart-container">
+            {{ charts.vix_term_structure | safe }}
+        </div>
+
+        <!-- ==================== REGIME HISTORY (Feature 6) ==================== -->
+        {% if metrics.regime_history and metrics.regime_history.consecutive_days > 0 %}
+        <div class="card" style="margin-top: 15px;">
+            <h3 style="margin-top:0;">Regime Duration & Transition History</h3>
+            <p>Current regime <strong>{{ metrics.regime_history.current_regime | replace('_',' ') }}</strong> has
+                persisted for <strong>{{ metrics.regime_history.consecutive_days }}</strong> consecutive day(s).</p>
+            {% if metrics.regime_history.last_transitions %}
+            <table>
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>From</th>
+                        <th>To</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for t in metrics.regime_history.last_transitions %}
+                    <tr>
+                        <td>{{ t.date }}</td>
+                        <td>{{ t['from'] | replace('_',' ') }}</td>
+                        <td>{{ t.to | replace('_',' ') }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            {% else %}
+            <p style="color: var(--text-muted);">No transitions recorded yet. History builds over multiple runs.</p>
+            {% endif %}
+        </div>
+        {% endif %}
+
+        <!-- ==================== UPCOMING EARNINGS (Feature 3 Enhanced) ==================== -->
+        {% if metrics.earnings_flags %}
+        <h2>📅 Upcoming Earnings</h2>
+        <div class="card">
+            <p style="color: var(--text-muted); margin-bottom: 12px;">
+                {{ metrics.earnings_flags | length }} ticker(s) reporting within 10 trading days.
+            </p>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Ticker</th>
+                        <th>Earnings Date</th>
+                        <th>Days Until</th>
+                        <th>Urgency</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for tkr, info in metrics.earnings_flags.items() | sort(attribute='1.days_until') %}
+                    <tr>
+                        <td><strong>{{ tkr }}</strong></td>
+                        <td>{{ info.earnings_date }}</td>
+                        <td>{{ info.days_until }}</td>
+                        <td>
+                            {% if info.days_until <= 2 %} <span class="badge"
+                                style="background: #F44336; color: white;">IMMINENT</span>
+                                {% elif info.days_until <= 5 %} <span class="badge"
+                                    style="background: #FF9800; color: white;">THIS WEEK</span>
+                                    {% else %}
+                                    <span class="badge" style="background: #FFC107; color: #333;">NEXT WEEK</span>
+                                    {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% endif %}
+
+        <!-- ==================== RV / IV TABLE ==================== -->
+        <h2>Realized vs Implied Volatility</h2>
+        <div class="card">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Ticker</th>
+                        <th>IV Rank</th>
+                        <th>IV %ile</th>
+                        <th>RV (20d)</th>
+                        <th>RV-IV Spread</th>
+                        <th>Put/Call Ratio</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for tkr, m in metrics.tickers.items() %}
+                    <tr>
+                        <td>
+                            <strong>{{ tkr }}</strong>
+                            {% if m.earnings %}
+                            <span class="badge badge-earnings" title="Earnings on {{ m.earnings.earnings_date }}">📅
+                                EARNINGS {{ m.earnings.days_until }}d</span>
+                            {% endif %}
+                        </td>
+
+                        {% set iv_r = m.iv_rank %}
+                        <td
+                            class="{% if iv_r and iv_r > 90 %}val-extreme{% elif iv_r and iv_r > 75 %}val-high{% else %}val-safe{% endif %}">
+                            {{ "%.1f"|format(iv_r) if iv_r else 'N/A' }}
+                        </td>
+
+                        <td>{{ "%.1f"|format(m.iv_percentile) if m.iv_percentile else 'N/A' }}</td>
+
+                        {% set rv20 = m.realized_vol.get(20, {}).get("cc") %}
+                        <td>{{ "%.1f%%"|format(rv20 * 100.0) if rv20 else 'N/A' }}</td>
+
+                        {% set spread = m.rv_iv_spread %}
+                        <td>{{ "%+.1f%%"|format(spread) if spread else 'N/A' }}</td>
+
+                        {% set pcr = m.put_call_ratio %}
+                        <td>{{ "%.2f"|format(pcr) if pcr else 'N/A' }}</td>
+
+                        <td>
+                            {% if m.flagged %}
+                            <span class="badge" style="background-color:var(--vol-extreme); color:white;">FLAGGED</span>
+                            {% else %}
+                            -
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <!-- ==================== EXPECTED MOVE (Feature 1) ==================== -->
+        <h2>Expected Move vs Actual Move</h2>
+        <div class="card">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Ticker</th>
+                        <th>Expected Move (±%)</th>
+                        <th>Actual Move (%)</th>
+                        <th>DTE</th>
+                        <th>Options Pricing</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for tkr, m in metrics.tickers.items() %}
+                    {% if m.expected_move %}
+                    <tr>
+                        <td><strong>{{ tkr }}</strong></td>
+                        <td>±{{ "%.2f"|format(m.expected_move.expected_move_pct) }}%</td>
+                        <td>{{ "%.2f"|format(m.expected_move.actual_move_pct) if m.expected_move.actual_move_pct else
+                            'N/A' }}%</td>
+                        <td>{{ m.expected_move.dte }}</td>
+                        <td>
+                            {% if m.expected_move.overpriced == true %}
+                            <span style="color: var(--vol-high);">Overpriced</span>
+                            {% elif m.expected_move.overpriced == false %}
+                            <span style="color: var(--vol-low);">Underpriced</span>
+                            {% else %}
+                            N/A
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endif %}
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <!-- ==================== SECTOR ANALYTICS ==================== -->
+        <h2>Sector Analytics</h2>
+        <div class="two-col">
+            <div class="card chart-container">
+                {{ charts.sector_heatmap | safe }}
+            </div>
+            <div class="card chart-container">
+                {{ charts.rv_iv_bar | safe }}
+            </div>
+        </div>
+
+        <!-- ==================== IV TERM STRUCTURE (Feature 2) ==================== -->
+        {% if charts.iv_term_structure %}
+        <h2>IV Term Structure (Flagged Tickers)</h2>
+        <div class="card chart-container">
+            {{ charts.iv_term_structure | safe }}
+        </div>
+        {% endif %}
+
+        <!-- ==================== VOLATILITY CONE ==================== -->
+        <h2>Volatility Cone (SPY)</h2>
+        <div class="card chart-container">
+            {{ charts.vol_cone | safe }}
+        </div>
+
+        <!-- ==================== MAX PAIN (Feature 4) ==================== -->
+        {% if charts.max_pain %}
+        <h2>Max Pain / Open Interest</h2>
+        <div class="card">
+            <div class="dashboard-grid">
+                {% for tkr, mp in metrics.max_pain.items() %}
+                <div class="stat-box">
+                    <div class="stat-label">{{ tkr }} Max Pain</div>
+                    <div class="stat-value">${{ "%.0f"|format(mp.max_pain_strike) }}</div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        <div class="card chart-container">
+            {{ charts.max_pain | safe }}
+        </div>
+        {% endif %}
+
+        <!-- ==================== VRP TIME SERIES (Feature 5) ==================== -->
+        <h2>Volatility Risk Premium</h2>
+        <div class="card chart-container">
+            {{ charts.vrp_timeseries | safe }}
+        </div>
+
+        <!-- ==================== GREEKS SNAPSHOT (Feature 7) ==================== -->
+        {% if metrics.greeks_snapshot %}
+        <h2>Greeks Snapshot (Nearest Expiry)</h2>
+        <div class="card">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Ticker</th>
+                        <th>Net Delta</th>
+                        <th>Call Δ</th>
+                        <th>Put Δ</th>
+                        <th>Net Gamma</th>
+                        <th>Call Γ</th>
+                        <th>Put Γ</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for tkr, g in metrics.greeks_snapshot.items() %}
+                    <tr>
+                        <td><strong>{{ tkr }}</strong></td>
+                        <td class="greeks-num">{{ "%.0f"|format(g.net_delta) }}</td>
+                        <td class="greeks-num">{{ "%.0f"|format(g.call_delta) }}</td>
+                        <td class="greeks-num">{{ "%.0f"|format(g.put_delta) }}</td>
+                        <td class="greeks-num">{{ "%.0f"|format(g.net_gamma) }}</td>
+                        <td class="greeks-num">{{ "%.0f"|format(g.call_gamma) }}</td>
+                        <td class="greeks-num">{{ "%.0f"|format(g.put_gamma) }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% endif %}
+
+        <!-- ==================== CROSS-ASSET ==================== -->
+        <h2>Cross-Asset Correlations (60d)</h2>
+        <div class="card chart-container" style="display:flex; justify-content:center;">
+            {{ charts.correlations | safe }}
+        </div>
+
+        <div class="footer">
+            <p>This report is machine-generated analysis by a locally hosted Qwen 3.5 27B model and does not constitute
+                investment advice.</p>
+            <p>Generated at {{ time_now }} {{ timezone }}</p>
+        </div>
+    </div>
+
+</body>
+
+</html>

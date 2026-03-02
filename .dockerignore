@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.git/
+.gitignore
+.DS_Store
+.env
+*.db
+output/*.html
+output/*.json
+output/*.md
+logs/*.log
+tests/
+*.egg-info/

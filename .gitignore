@@ -1,0 +1,27 @@
+# Environment secrets
+.env
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+*.egg-info/
+.pytest_cache/
+
+# IDE
+.DS_Store
+.vscode/
+.idea/
+
+# Data (generated at runtime)
+data/volatility.db
+output/*.html
+output/*.json
+output/*.md
+logs/*.log
+
+# Keep directory structure
+!output/.gitkeep
+!logs/.gitkeep
+!data/.gitkeep

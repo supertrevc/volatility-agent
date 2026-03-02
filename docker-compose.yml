@@ -1,0 +1,14 @@
+services:
+  volatility-agent:
+    build: .
+    container_name: volatility-agent
+    restart: unless-stopped
+    env_file:
+      - .env
+    volumes:
+      # Persistent data — survives container rebuilds
+      - ./data:/app/data
+      - ./output:/app/output
+      - ./logs:/app/logs
+    environment:
+      - PYTHONUNBUFFERED=1
